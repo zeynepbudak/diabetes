@@ -1,40 +1,68 @@
- Diabetes Feature Engineering
+# Diabetes Prediction with Feature Engineering
 
+Predicting whether a woman has diabetes from routine health measurements, and testing whether new clinical features improve the model.
 
- Problem : Özellikleri belirtildiğinde kişilerin diyabet hastası olup olmadıklarını tahmin edebilecek bir makine öğrenmesi modeli geliştirilmesi
- istenmektedir. Modeli geliştirmeden önce gerekli olan veri analizi ve özellik mühendisliği adımlarını gerçekleştirmeniz beklenmektedir.
+## Problem
 
- Veri seti ABD'deki Ulusal Diyabet-Sindirim-Böbrek Hastalıkları Enstitüleri'nde tutulan büyük veri setinin parçasıdır.
- ABD'deki Arizona Eyaleti'nin en büyük 5. şehri olan Phoenix şehrinde yaşayan 21 yaş ve üzerinde olan Pima Indian kadınları
- üzerinde yapılan diyabet araştırması için kullanılan verilerdir. 768 gözlem ve 8 sayısal bağımsız değişkenden oluşmaktadır.
- Hedef değişken "outcome" olarak belirtilmiş olup; 1 diyabet test sonucunun pozitif oluşunu, 0 ise negatif oluşunu belirtmektedir.
+The goal is a machine learning model that predicts diabetes, built after careful data analysis and feature engineering.
 
-- Pregnancies: Hamilelik sayısı
-- Glucose: Glikoz
-- BloodPressure: Kan basıncı (Diastolic(Küçük Tansiyon))
-- SkinThickness: Cilt Kalınlığı
-- Insulin: İnsülin.
-- BMI: Beden kitle indeksi.
-- DiabetesPedigreeFunction: Soyumuzdaki kişilere göre diyabet olma ihtimalimizi hesaplayan bir fonksiyon.
-- Age: Yaş (yıl)
-- Outcome: Kişinin diyabet olup olmadığı bilgisi. Hastalığa sahip (1) ya da değil (0)
+## Data
 
+The [Pima Indians Diabetes](https://www.kaggle.com/datasets/uciml/pima-indians-diabetes-database) dataset from the US National Institute of Diabetes and Digestive and Kidney Diseases. It describes **768 women** aged 21 or older from the Pima Indian community near Phoenix, Arizona. **34.9%** have diabetes.
 
- GÖREV 1: KEŞİFCİ VERİ ANALİZİ
- - Adım 1: Genel resmi inceleyiniz.
- - Adım 2: Numerik ve kategorik değişkenleri yakalayınız.
- - Adım 3:  Numerik ve kategorik değişkenlerin analizini yapınız.
- - Adım 4: Hedef değişken analizi yapınız. (Kategorik değişkenlere göre hedef değişkenin ortalaması, hedef değişkene göre numerik değişkenlerin ortalaması)
- - Adım 5: Aykırı gözlem analizi yapınız.
- - Adım 6: Eksik gözlem analizi yapınız.
- - Adım 7: Korelasyon analizi yapınız.
+| Column | Description |
+|---|---|
+| `Pregnancies` | Number of pregnancies |
+| `Glucose` | Plasma glucose 2 hours after an oral glucose tolerance test |
+| `BloodPressure` | Diastolic blood pressure (mm Hg) |
+| `SkinThickness` | Triceps skinfold thickness (mm) |
+| `Insulin` | 2-hour serum insulin (μU/ml) |
+| `BMI` | Body mass index |
+| `DiabetesPedigreeFunction` | Diabetes risk based on family history |
+| `Age` | Age in years |
+| `Outcome` | Diabetes (1) or not (0) |
 
- GÖREV 2: FEATURE ENGINEERING
- - Adım 1:  Eksik ve aykırı değerler için gerekli işlemleri yapınız. Veri setinde eksik gözlem bulunmamakta ama Glikoz, Insulin vb.
-            değişkenlerde 0 değeri içeren gözlem birimleri eksik değeri ifade ediyor olabilir. Örneğin; bir kişinin glikoz veya insulin değeri
-            0 olamayacaktır. Bu durumu dikkate alarak sıfır değerlerini ilgili değerlerde NaN olarak atama yapıp sonrasında eksik değerlere
-            işlemleri uygulayabilirsiniz.
- - Adım 2: Yeni değişkenler oluşturunuz.
- - Adım 3: Encoding işlemlerini gerçekleştiriniz.
- - Adım 4: Numerik değişkenler için standartlaştırma yapınız.
- - Adım 5: Model oluşturunuz.
+## Exploratory findings
+
+- **Hidden missing values:** glucose, blood pressure, skin thickness, insulin and BMI cannot be 0, so zeros mean "not measured". Insulin is missing for 374 women (49%) and skin thickness for 227 (30%).
+- Women with diabetes have clearly higher **glucose** (142 vs 111 on average), BMI, age and number of pregnancies.
+
+## Method
+
+1. Zeros in the five measurements above are recoded as missing.
+2. **Feature engineering** with standard medical cut-offs: WHO BMI categories, glucose categories (prediabetes 140–199), normal insulin range, age group and interactions such as glucose × pregnancies. Two flags mark whether insulin or skin thickness was measured.
+3. **Train–test split:** 75% training, 25% test, stratified by outcome.
+4. **Preprocessing inside the model pipeline**, learned on the training data only: median imputation, outlier capping and standardisation.
+5. **Models:** logistic regression and random forest, each with the **original** and with the **extended** feature set, compared with 5-fold cross-validation and evaluated once on the test set.
+
+## Results
+
+Test set (192 women):
+
+| Model | Features | ROC AUC | Accuracy | Precision | Recall | F1 |
+|---|---|---:|---:|---:|---:|---:|
+| Logistic regression | original | 0.824 | 0.729 | 0.636 | 0.522 | 0.574 |
+| Logistic regression | with new features | 0.830 | 0.729 | 0.636 | 0.522 | 0.574 |
+| Random forest | original | 0.810 | 0.755 | 0.672 | 0.582 | 0.624 |
+| Random forest | with new features | 0.813 | 0.734 | 0.638 | 0.552 | 0.592 |
+
+**Takeaways**
+
+- The new features **do not clearly improve** the models. In cross-validation, the original features were even slightly better (ROC AUC 0.83 vs 0.82). The test differences are within the noise of a 192-person test set. The original measurements already contain most of the information.
+- **Glucose** is by far the most important predictor, followed by glucose × pregnancies, BMI and age:
+
+<img src="images/feature_importance.png" width="480" alt="Feature importance of the random forest">
+
+- The models find only about half of the women with diabetes (recall 0.52–0.58). For screening, a lower probability threshold would catch more cases, at the cost of more false positives.
+
+## How to run
+
+```bash
+pip install -r requirements.txt
+python diabetes_prediction.py --data data/diabetes.csv          # models only
+python diabetes_prediction.py --data data/diabetes.csv --eda    # with exploratory analysis
+```
+
+## Tech stack
+
+Python, pandas, scikit-learn, matplotlib
